@@ -61,7 +61,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;ba
   </section>
   <main class="panel">
     <div class="toolbar">
-      <div class="toolbar-left"><h2 class="section-title">My habits</h2><select class="select" id="range"><option value="1">1 month</option><option value="3" selected>3 months</option><option value="6">6 months</option></select></div>
+      <div class="toolbar-left"><h2 class="section-title">My habits</h2><select class="select" id="range"><option value="week">1 week</option><option value="1">1 month</option><option value="3" selected>3 months</option><option value="6">6 months</option></select></div>
       <div class="toolbar-right"><div class="month-nav"><button class="icon-btn" id="prev" aria-label="Previous period">‹</button><span class="period-label" id="periodLabel"></span><button class="icon-btn" id="next" aria-label="Next period">›</button></div><button class="btn primary" id="addBtn">＋ Add a habit</button></div>
     </div>
     <div class="legend"><span>Scratch a square to reveal the colour · scratch more to fill it</span><span class="legend-swatch"></span><span class="legend-swatch filled"></span><span>One square = one day</span></div>
@@ -80,20 +80,21 @@ function load(){try{const d=JSON.parse(localStorage.getItem(KEY))||{habits:[]};(
 function save(){localStorage.setItem(KEY,JSON.stringify(data))}
 const pad=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),parse=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)},startOfWeek=d=>{let x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x},addDays=(d,n)=>{let x=new Date(d);x.setDate(x.getDate()+n);return x},today=new Date();today.setHours(0,0,0,0);
 document.getElementById('todayLabel').textContent=today.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-function period(){let end=new Date(today.getFullYear(),today.getMonth()+1+periodOffset*Number(range.value),0);let start=new Date(today.getFullYear(),today.getMonth()+periodOffset*Number(range.value),1);return{start,end}}
+function period(){if(range.value==='week'){const start=addDays(startOfWeek(today),periodOffset*7);return{start,end:addDays(start,6)}}let end=new Date(today.getFullYear(),today.getMonth()+1+periodOffset*Number(range.value),0);let start=new Date(today.getFullYear(),today.getMonth()+periodOffset*Number(range.value),1);return{start,end}}
 const range=document.getElementById('range');
 function getDates(){let {start,end}=period(),first=startOfWeek(start),last=startOfWeek(end),weeks=[];for(let d=new Date(first);d<=last;d=addDays(d,7))weeks.push(new Date(d));return{start,end,weeks}}
 function startScratchSound(){try{if(!scratchAudio){scratchAudio=new(window.AudioContext||window.webkitAudioContext)();scratchGain=scratchAudio.createGain();scratchGain.gain.value=.018;scratchGain.connect(scratchAudio.destination)}if(scratchAudio.state==='suspended')scratchAudio.resume();if(scratchSource)return;const n=scratchAudio.sampleRate;const buffer=scratchAudio.createBuffer(1,n,scratchAudio.sampleRate),channel=buffer.getChannelData(0);for(let i=0;i<n;i++)channel[i]=(Math.random()*2-1)*.55;scratchSource=scratchAudio.createBufferSource();scratchSource.buffer=buffer;scratchSource.loop=true;const filter=scratchAudio.createBiquadFilter();filter.type='bandpass';filter.frequency.value=1400;scratchSource.connect(filter);filter.connect(scratchGain);scratchSource.start()}catch(e){}}function stopScratchSound(){if(scratchSource){try{scratchSource.stop()}catch(e){}scratchSource=null}}
 function render(){
  const {start,end}=period();
- document.getElementById('periodLabel').textContent=start.toLocaleDateString('en-GB',{month:'short',year:'numeric'})+' – '+end.toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+ document.getElementById('periodLabel').textContent=range.value==='week'?start.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' – '+end.toLocaleDateString('en-GB',{day:'numeric',month:'short'}):start.toLocaleDateString('en-GB',{month:'short',year:'numeric'})+' – '+end.toLocaleDateString('en-GB',{month:'short',year:'numeric'});
  document.getElementById('next').disabled=periodOffset>=0;
  const list=document.getElementById('habitList'); list.innerHTML='';
  if(!data.habits.length){list.innerHTML='<div class="empty"><strong>A fresh little beginning</strong>Add your first habit and start colouring in your days.</div>';updateStats();return}
  const table=document.createElement('div');table.className='habit-table';
  const grid=document.createElement('div');grid.className='habit-grid';
  const months=[];
- for(let d=new Date(start.getFullYear(),start.getMonth(),1);d<=end;d=new Date(d.getFullYear(),d.getMonth()+1,1)){
+ if(range.value==='week'){const days=[];for(let d=new Date(start);d<=end;d=addDays(d,1))days.push(new Date(d));months.push({label:'This week',weeks:[days]});}
+ else for(let d=new Date(start.getFullYear(),start.getMonth(),1);d<=end;d=new Date(d.getFullYear(),d.getMonth()+1,1)){
    const monthStart=new Date(d.getFullYear(),d.getMonth(),1),monthEnd=new Date(d.getFullYear(),d.getMonth()+1,0);
    const days=[];for(let x=new Date(monthStart);x<=monthEnd;x=addDays(x,1))days.push(new Date(x));
    const weeks=[];for(let i=0;i<days.length;i+=7)weeks.push(days.slice(i,i+7));
